@@ -209,7 +209,7 @@ bot.once('spawn', async () => {
     await useOn(new Vec3(0, -61, 2))
     await expectCount('placing a bed from a stack of 3 leaves 2', 'entity Tester container.*', 'minecraft:red_bed', 2)
     await fresh('minecraft:cake 3')
-    await useOn(new Vec3(0, -61, 2))
+    await useOn(new Vec3(-1, -61, 2))
     await expectCount('placing a cake from a stack of 3 leaves 2', 'entity Tester container.*', 'minecraft:cake', 2)
     await fresh('minecraft:music_disc_cat 3')
     await cmd('setblock 0 -60 2 minecraft:jukebox', 500)

@@ -76,7 +76,8 @@ if not os.environ.get('BOTONLY'):
     ENCH = '{levels:{"minecraft:sharpness":2}}' if old_ench else '{"minecraft:sharpness":2}'
     o = item_at(0, -50, 0, '{id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":' + ENCH + '}}')
     o2 = c('data get entity @e[type=item,limit=1,sort=nearest,x=0,y=-50,z=0] Item.components."minecraft:max_stack_size"')
-    check('dropped Sharpness sword becomes stackable (16) and keeps Sharpness', 'sharpness' in o and (re.search(r'max_stack_size"?: ?16', o) is not None or re.search(r'data: ?16\b', o2) is not None), o + ' | ' + o2)
+    o3 = c('data get entity @e[type=item,limit=1,sort=nearest,x=0,y=-50,z=0] Item.components."minecraft:enchantments"')
+    check('dropped Sharpness sword becomes stackable (16) and keeps Sharpness', 'sharpness' in o3 and (re.search(r'max_stack_size"?: ?16', o) is not None or re.search(r'data: ?16\b', o2) is not None), o + ' | ' + o2 + ' | ' + o3)
     o = item_at(0, -50, 0, '{id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":' + ENCH + ',"minecraft:repair_cost":1}}')
     check('dropped anvil-made Sharpness sword stays single', 'max_stack_size' not in o, o)
     o = item_at(0, -50, 0, '{id:"minecraft:minecart",count:1}')
@@ -106,8 +107,9 @@ if not os.environ.get('BOTONLY'):
     check('dispenser turns stacked shears into normal singles', o.count('minecraft:shears') == 3 and 'max_stack_size' not in o and o.count('count: 1') == 3, o)
     c('setblock 16 -59 0 minecraft:dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:shears",count:3,components:{"minecraft:max_stack_size":16,"!minecraft:max_damage":{},"minecraft:enchantments":' + ENCH_UNB + '}}]}')
     c('setblock 16 -58 0 minecraft:redstone_block'); time.sleep(1.5)
-    o = ' | '.join(c(f'data get block 16 -59 0 Items[{i}]') for i in range(3))
-    check('dispenser turns stacked Unbreaking shears into 3 normal singles that all keep Unbreaking', o.count('minecraft:shears') == 3 and o.count('unbreaking') == 3 and 'max_stack_size' not in o, o)
+    o = c('execute if items block 16 -59 0 container.* minecraft:shears[minecraft:enchantments=' + ENCH_UNB + ',minecraft:max_stack_size=1]')
+    o2 = c('data get block 16 -59 0 Items[2].count')
+    check('dispenser turns stacked Unbreaking shears into 3 normal singles that all keep Unbreaking', re.search(r'(?i)count: ?3\b', o) is not None and re.search(r'\b1\b', o2) is not None, o + ' | ' + o2)
     ver = os.path.basename(os.path.normpath(rundir))
     old_books = re.match(r'^1\.21\.[1-4]$', ver) is not None
     BOOK = '{"minecraft:stored_enchantments":{levels:{"minecraft:mending":1}}}' if old_books else '{"minecraft:stored_enchantments":{"minecraft:mending":1}}'
