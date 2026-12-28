@@ -86,6 +86,10 @@ val generatePackMeta = tasks.register("generatePackMeta") {
     }
 }
 sourceSets.main.get().resources.srcDir(generatedPackDirectory)
+// Forge's dev server treats separate class and resource folders as two mods and finds no @Mod class in the
+// resource one, so put resources next to the classes (only affects runServer; the jar is the same).
+sourceSets.main.get().output.setResourcesDir(sourceSets.main.get().java.destinationDirectory)
+tasks.withType<Jar>().configureEach { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
 tasks.processResources { dependsOn(generatePackMeta) }
 
 minecraft {
@@ -96,7 +100,8 @@ minecraft {
     runs {
         register("server") {
             workingDir.set(rootProject.layout.projectDirectory.dir("run/forge/$minecraftVersion"))
-            args("--nogui")
+            // In the dev server the jar manifest (MixinConfigs) isn't read, so name the mixin config here.
+            args("--nogui", "--mixin.config", "$modId.mixins.json")
         }
     }
 }

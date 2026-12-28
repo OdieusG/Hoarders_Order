@@ -58,7 +58,18 @@ final class Nms {
         }
         craftDelegate = delegate;
         Class<?> stack = handle.getType();
-        asBukkitCopy = craftItemStack.getMethod("asBukkitCopy", stack);
+        // The parameter type changed in 26.3 (ItemStack to ItemInstance), so match any that accepts a stack.
+        Method copy = null;
+        for (Method method : craftItemStack.getMethods()) {
+            if (method.getName().equals("asBukkitCopy") && method.getParameterCount() == 1
+                    && method.getParameterTypes()[0].isAssignableFrom(stack)) {
+                copy = method;
+            }
+        }
+        if (copy == null) {
+            throw new NoSuchMethodException("CraftItemStack.asBukkitCopy");
+        }
+        asBukkitCopy = copy;
         getPrototype = stack.getMethod("getPrototype");
         getComponentsPatch = stack.getMethod("getComponentsPatch");
         getItem = stack.getMethod("getItem");
@@ -82,13 +93,28 @@ final class Nms {
         Class<?> registries = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
         componentRegistry = registries.getField("DATA_COMPONENT_TYPE").get(null);
         itemRegistry = registries.getField("ITEM").get(null);
-        Method registryKey = Class.forName("net.minecraft.core.Registry").getMethod("getKey", Object.class);
-        componentKey = registryKey;
-        itemKey = registryKey;
+        // Looked up on the registry objects, not by class name: on 1.21.x Paper still treats some plugin class
+        // names as Spigot's, and Spigot's "Registry" is a different Mojang class.
+        componentKey = publicMethod(componentRegistry.getClass(), "getKey", Object.class);
+        itemKey = publicMethod(itemRegistry.getClass(), "getKey", Object.class);
         Class<?> components = Class.forName("net.minecraft.core.component.DataComponents");
         maxStackSize = components.getField("MAX_STACK_SIZE").get(null);
         maxDamage = components.getField("MAX_DAMAGE").get(null);
         enchantments = components.getField("ENCHANTMENTS").get(null);
+    }
+
+    /** A public method, found through a public class or interface so it can be called. */
+    private static Method publicMethod(Class<?> type, String name, Class<?>... parameters) throws NoSuchMethodException {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            if (java.lang.reflect.Modifier.isPublic(c.getModifiers())) {
+                try {
+                    return c.getMethod(name, parameters);
+                } catch (NoSuchMethodException ignored) {
+                    // try the superclass
+                }
+            }
+        }
+        throw new NoSuchMethodException(type.getName() + "." + name);
     }
 
     static Nms load() throws ReflectiveOperationException {

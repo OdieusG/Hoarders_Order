@@ -43,6 +43,9 @@ tasks.processResources {
 }
 
 tasks.named<Jar>("jar") {
+    // Tells Paper the plugin uses Mojang's names (Nms looks Minecraft methods up by them), so Paper doesn't
+    // rewrite its reflection as if it used Spigot's names.
+    manifest.attributes("paperweight-mappings-namespace" to "mojang")
     val coreShadowJar = project(":core").tasks.named<Jar>("shadowJar")
     dependsOn(coreShadowJar)
     from(coreShadowJar.map { zipTree(it.archiveFile.get().asFile) })
