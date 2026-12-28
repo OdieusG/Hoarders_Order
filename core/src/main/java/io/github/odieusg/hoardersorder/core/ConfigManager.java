@@ -294,16 +294,38 @@ public final class ConfigManager {
         addBoolean(settings, "enable_empty_shulker_stacking", true,
                 "Let empty, unnamed shulker boxes of the same colour stack.");
         addInteger(settings, "empty_shulker_max_stack", 64, 1, 99, "Stack size for empty shulker boxes (1 to 99).");
+        addBoolean(settings, "enable_enchanted_book_stacking", true,
+                "Let enchanted books with exactly the same enchantments and levels stack (unnamed, never in an anvil).");
+        addInteger(settings, "enchanted_book_max_stack", 16, 1, 99, "Stack size for enchanted books (1 to 99).");
         addBoolean(settings, "enable_empty_minecart_stacking", true,
-                "Let empty minecarts (and the items in extra_item_ids) stack.");
+                "Let minecarts stack (plain, chest, hopper, TNT, furnace, command block; each type with its own), "
+                        + "and the items in extra_item_ids.");
         addInteger(settings, "empty_minecart_max_stack", 16, 1, 99,
-                "Stack size for empty minecarts and extra_item_ids items (1 to 99).");
+                "Stack size for minecarts and extra_item_ids items (1 to 99).");
+        addKind(settings, "book_and_quill", "blank books and quills");
+        addKind(settings, "potion", "potions, splash and lingering potions with the same potion and effects");
+        addKind(settings, "stew", "mushroom stew, beetroot soup, rabbit stew and suspicious stew with the same effects");
+        addKind(settings, "cake", "cakes");
+        addKind(settings, "filled_bucket", "water, lava, milk, powder snow and mob buckets holding the same thing");
+        addKind(settings, "boat", "boats, rafts and chest boats of the same wood");
+        addKind(settings, "horse_gear", "saddles and horse armor");
+        addKind(settings, "bed", "beds of the same colour");
+        addKind(settings, "totem", "totems of undying");
+        addKind(settings, "music_disc", "music discs of the same song");
+        addKind(settings, "goat_horn", "goat horns with the same sound");
+        addKind(settings, "spyglass", "spyglasses");
         addList(settings, "blacklist_item_ids", List.of(), "Item ids that never stack, for modpack compatibility.");
         addList(settings, "extra_item_ids", List.of(),
                 "Other unstackable item ids (for example unlinked redstone parts from mods) that stack while untouched.");
         addInteger(settings, "check_interval_ticks", 1, 1, 200,
                 "Ticks between checks of player inventories and open containers (1 = every tick).");
         return Collections.unmodifiableMap(settings);
+    }
+
+    /** An on/off key and a stack size key for one kind of item, both defaulting to stacking 16. */
+    private static void addKind(Map<String, Setting> settings, String name, String what) {
+        addBoolean(settings, "enable_" + name + "_stacking", true, "Let " + what + " stack (unnamed, unchanged).");
+        addInteger(settings, name + "_max_stack", 16, 1, 99, "Stack size for " + what + " (1 to 99).");
     }
 
     private static void addBoolean(Map<String, Setting> settings, String name, boolean value, String comment) {

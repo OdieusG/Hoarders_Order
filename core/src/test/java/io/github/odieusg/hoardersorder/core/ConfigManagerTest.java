@@ -29,6 +29,8 @@ class ConfigManagerTest {
         assertTrue(contents.contains("\nallow_matching_enchanted_stacking = false\n"));
         assertTrue(contents.contains("\nenable_empty_shulker_stacking = true\n"));
         assertTrue(contents.contains("\nempty_shulker_max_stack = 64\n"));
+        assertTrue(contents.contains("\nenable_enchanted_book_stacking = true\n"));
+        assertTrue(contents.contains("\nenchanted_book_max_stack = 16\n"));
         assertTrue(contents.contains("\nenable_empty_minecart_stacking = true\n"));
         assertTrue(contents.contains("\nempty_minecart_max_stack = 16\n"));
         assertTrue(contents.contains("\nblacklist_item_ids = []\n"));

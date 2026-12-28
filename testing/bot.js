@@ -106,6 +106,103 @@ bot.once('spawn', async () => {
     await cmd('setblock 0 -60 3 minecraft:air destroy', 800)
     await cmd('tp @e[type=item] Tester', 1500)
     await expectCount('mined empty shulker merges back into the stack', 'entity Tester container.*', 'minecraft:blue_shulker_box[minecraft:max_stack_size=64]', 3)
+    // 8. enchanted books and potions: only identical ones stack
+    const oldBooks = /^1\.21\.[1-4]$/.test(version)
+    const book = e => oldBooks ? `minecraft:enchanted_book[minecraft:stored_enchantments={levels:{"minecraft:${e}":1}}]`
+      : `minecraft:enchanted_book[minecraft:stored_enchantments={"minecraft:${e}":1}]`
+    const potion = p => `minecraft:potion[minecraft:potion_contents={potion:"minecraft:${p}"}]`
+    await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+    await cmd(`give Tester ${book('mending')} 2`, 800); await cmd(`give Tester ${book('unbreaking')} 1`, 800)
+    await expectCount('two Mending books merge into one stack', 'entity Tester container.0', 'minecraft:enchanted_book[minecraft:max_stack_size=16]', 2)
+    await expectCount('the Unbreaking book stays apart', 'entity Tester container.1', 'minecraft:enchanted_book[minecraft:max_stack_size=16]', 1)
+    await cmd('clear Tester')
+    await cmd(`give Tester ${potion('regeneration')} 2`, 800); await cmd(`give Tester ${potion('invisibility')} 1`, 800)
+    await expectCount('two regeneration potions merge into one stack', 'entity Tester container.0', 'minecraft:potion[minecraft:max_stack_size=16]', 2)
+    await expectCount('the invisibility potion stays apart', 'entity Tester container.1', 'minecraft:potion[minecraft:max_stack_size=16]', 1)
+    // 9. drinking one potion from a stack of 3 leaves 2 potions and 1 glass bottle
+    await cmd('clear Tester'); await cmd(`give Tester ${potion('regeneration')} 3`, 800)
+    bot.setQuickBarSlot(0); await sleep(400)
+    // mineflayer can't read potion items on some versions and then won't send the use, so send it directly.
+    bot._client.write('use_item', { hand: 0, sequence: bot._nextSequence ? bot._nextSequence() : 0,
+      rotation: { x: 0, y: 0 } })
+    await sleep(2500); bot.deactivateItem(); await sleep(800)
+    await expectCount('drinking: 2 potions left', 'entity Tester container.*', 'minecraft:potion', 2)
+    await expectCount('drinking: 1 glass bottle back', 'entity Tester container.*', 'minecraft:glass_bottle', 1)
+    // 10. emptying one water bucket from a stack of 3
+    await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+    await cmd('give Tester minecraft:water_bucket 3', 800)
+    bot.setQuickBarSlot(0); await sleep(400)
+    await bot.lookAt(new Vec3(0.5, -61, 2.5), true); await sleep(300)
+    bot.activateItem(); await sleep(300); bot.deactivateItem(); await sleep(800)
+    await expectCount('water bucket: 2 still full', 'entity Tester container.*', 'minecraft:water_bucket', 2)
+    await expectCount('water bucket: 1 empty bucket back', 'entity Tester container.*', 'minecraft:bucket', 1)
+    await cmd('fill -3 -60 -3 3 -59 5 minecraft:air', 500)
+    // 11. powder snow (vanilla swaps the whole hand for one bucket): split first
+    await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+    await cmd('give Tester minecraft:powder_snow_bucket 3', 800)
+    bot.setQuickBarSlot(0); await sleep(400)
+    const ground = bot.blockAt(new Vec3(0, -61, 2))
+    await bot.lookAt(ground.position.offset(0.5, 1, 0.5), true)
+    await bot.activateBlock(ground, new Vec3(0, 1, 0)).catch(() => {}); await sleep(900)
+    await expectCount('powder snow: 2 still full', 'entity Tester container.*', 'minecraft:powder_snow_bucket', 2)
+    await expectCount('powder snow: 1 empty bucket back', 'entity Tester container.*', 'minecraft:bucket', 1)
+    await cmd('fill -3 -60 -3 3 -59 5 minecraft:air', 500)
+    // 12. eating one stew from a stack of 2
+    await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+    await cmd('give Tester minecraft:mushroom_stew 2', 800)
+    await cmd('effect give Tester minecraft:hunger 3 255', 3500)
+    bot.setQuickBarSlot(0); await sleep(400)
+    bot.activateItem(); await sleep(2500); bot.deactivateItem(); await sleep(800)
+    await expectCount('stew: 1 left', 'entity Tester container.*', 'minecraft:mushroom_stew', 1)
+    await expectCount('stew: 1 bowl back', 'entity Tester container.*', 'minecraft:bowl', 1)
+    // 13. opening a book and quill from a stack takes one into the hand
+    await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+    await cmd('give Tester minecraft:writable_book 2', 800)
+    bot.setQuickBarSlot(0); await sleep(400)
+    bot.activateItem(); await sleep(300); bot.deactivateItem(); await sleep(900)
+    await expectCount('book and quill: one normal book in the hand', 'entity Tester weapon.mainhand', 'minecraft:writable_book[minecraft:max_stack_size=1]', 1)
+    await expectCount('book and quill: the other stays stacked', 'entity Tester container.*', 'minecraft:writable_book[minecraft:max_stack_size=16]', 1)
+    // 14. a furnace's fuel slot takes one lava bucket from a stack and gives the rest back
+    await cmd('clear Tester')
+    await cmd('setblock 3 -60 2 minecraft:furnace{Items:[{Slot:1b,id:"minecraft:lava_bucket",count:3,components:{"minecraft:max_stack_size":16}}]}', 500)
+    const furnace = await bot.openFurnace(bot.blockAt(new Vec3(3, -60, 2)))
+    await sleep(1000); furnace.close(); await sleep(400)
+    await expectCount('furnace: 1 lava bucket left as fuel', 'block 3 -60 2 container.1', 'minecraft:lava_bucket', 1)
+    await expectCount('furnace: 2 lava buckets back to the player', 'entity Tester container.*', 'minecraft:lava_bucket', 2)
+    // 15. placing a boat, bed, cake and disc, saddling a pig and a totem saving you each take one
+    const useOn = async (pos, face) => {
+      const target = bot.blockAt(pos)
+      await bot.lookAt(target.position.offset(0.5, 1, 0.5), true)
+      await bot.activateBlock(target, face || new Vec3(0, 1, 0)).catch(() => {}); await sleep(900)
+    }
+    const fresh = async (give) => {
+      await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+      await cmd('fill -3 -60 -3 3 -58 6 minecraft:air'); await cmd('kill @e[type=!minecraft:player]')
+      await cmd(`give Tester ${give}`, 800); bot.setQuickBarSlot(0); await sleep(400)
+    }
+    await fresh('minecraft:oak_boat 3')
+    await bot.lookAt(new Vec3(0.5, -61, 3.5), true); await sleep(300)
+    bot.activateItem(); await sleep(300); bot.deactivateItem(); await sleep(900)
+    await expectCount('placing a boat from a stack of 3 leaves 2', 'entity Tester container.*', 'minecraft:oak_boat', 2)
+    await fresh('minecraft:red_bed 3')
+    await useOn(new Vec3(0, -61, 2))
+    await expectCount('placing a bed from a stack of 3 leaves 2', 'entity Tester container.*', 'minecraft:red_bed', 2)
+    await fresh('minecraft:cake 3')
+    await useOn(new Vec3(0, -61, 2))
+    await expectCount('placing a cake from a stack of 3 leaves 2', 'entity Tester container.*', 'minecraft:cake', 2)
+    await fresh('minecraft:music_disc_cat 3')
+    await cmd('setblock 0 -60 2 minecraft:jukebox', 500)
+    await useOn(new Vec3(0, -60, 2))
+    await expectCount('putting a disc in a jukebox from a stack of 3 leaves 2', 'entity Tester container.*', 'minecraft:music_disc_cat', 2)
+    await fresh('minecraft:saddle 3')
+    await cmd('summon minecraft:pig 0 -60 1.6 {NoAI:1b}', 1000)
+    const pig2 = bot.nearestEntity(e => e.name === 'pig')
+    if (pig2) { await bot.lookAt(pig2.position.offset(0, 0.5, 0), true); await bot.activateEntity(pig2).catch(() => {}); await sleep(900) }
+    await expectCount('saddling a pig from a stack of 3 leaves 2', 'entity Tester container.*', 'minecraft:saddle', 2)
+    await fresh('minecraft:totem_of_undying 3')
+    await cmd('effect clear Tester'); await cmd('damage Tester 100 minecraft:generic', 1200)
+    await expectCount('a totem saving you uses 1 of 3', 'entity Tester container.*', 'minecraft:totem_of_undying', 2)
+    await cmd('fill -3 -60 -3 3 -58 6 minecraft:air'); await cmd('kill @e[type=!minecraft:player]')
   } catch (e) {
     console.log('FAIL bot error: ' + e); fails++
   }

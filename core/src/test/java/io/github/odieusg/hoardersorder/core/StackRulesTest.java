@@ -109,23 +109,23 @@ class StackRulesTest {
     }
 
     @Test
-    void emptyMinecartsStackButOccupiedCartsNeverDo() {
+    void everyMinecartTypeStacksOnlyWithItsOwnType() {
         ItemFacts cart = new ItemFacts("minecraft:minecart", 1, false, 1, 1, Set.of());
         assertEquals(16, StackRules.decide(cart, SlotKind.STORAGE, settings).maxStack());
         for (String id : new String[]{"minecraft:chest_minecart", "minecraft:hopper_minecart",
                 "minecraft:tnt_minecart", "minecraft:furnace_minecart"}) {
-            assertEquals(Category.NONE, StackRules.category(new ItemFacts(id, 1, false, 1, 1, Set.of()), settings));
+            assertEquals(Category.MINECART, StackRules.category(new ItemFacts(id, 1, false, 1, 1, Set.of()), settings));
         }
     }
 
     @Test
-    void potionsAndAlreadyStackableItemsAreLeftAlone() {
-        assertEquals(Category.NONE, StackRules.category(
-                new ItemFacts("minecraft:potion", 1, false, 1, 1, Set.of("minecraft:potion_contents")), settings));
+    void bundlesAndAlreadyStackableItemsAreLeftAlone() {
         assertEquals(Category.NONE, StackRules.category(
                 new ItemFacts("minecraft:stone", 64, false, 1, 64, Set.of()), settings));
         assertEquals(Category.NONE, StackRules.category(
                 new ItemFacts("minecraft:bundle", 1, false, 1, 1, Set.of()), settings));
+        assertEquals(Category.NONE, StackRules.category(
+                new ItemFacts("minecraft:honey_bottle", 16, false, 1, 16, Set.of()), settings));
     }
 
     @Test
@@ -187,7 +187,7 @@ class StackRulesTest {
         Action anvilled = StackRules.decide(stackableElytra(4, StackRules.ENCHANTMENTS, StackRules.REPAIR_COST),
                 SlotKind.STORAGE, settings);
         assertEquals(MAKE_NORMAL, anvilled.kind());
-        assertFalse(anvilled.extrasKeepEnchantments());
+        assertFalse(anvilled.extrasKeep().contains(StackRules.ENCHANTMENTS));
     }
 
     @Test
@@ -198,6 +198,159 @@ class StackRulesTest {
         assertEquals(16, StackRules.decide(remote, SlotKind.STORAGE, settings).maxStack());
         assertFalse(StackRules.isPristine(
                 new ItemFacts("somemod:remote", 1, false, 1, 1, Set.of("minecraft:custom_data")), settings));
+    }
+
+    private static ItemFacts book(int count, int maxStack, String... patch) {
+        return new ItemFacts("minecraft:enchanted_book", 1, false, count, maxStack, Set.of(patch));
+    }
+
+    @Test
+    void identicalEnchantedBooksStackToSixteen() {
+        Action action = StackRules.decide(book(1, 1, StackRules.STORED_ENCHANTMENTS), SlotKind.STORAGE, settings);
+        assertEquals(MAKE_STACKABLE, action.kind());
+        assertEquals(16, action.maxStack());
+        assertEquals(Category.BOOK, StackRules.category(book(1, 1), settings));
+        assertEquals(NONE, StackRules.decide(book(5, 16, StackRules.STORED_ENCHANTMENTS, StackRules.MAX_STACK_SIZE),
+                SlotKind.STORAGE, settings).kind());
+    }
+
+    @Test
+    void anvilMadeOrNamedBooksStaySingle() {
+        assertFalse(StackRules.isPristine(book(1, 1, StackRules.STORED_ENCHANTMENTS, StackRules.REPAIR_COST), settings));
+        assertFalse(StackRules.isPristine(book(1, 1, StackRules.STORED_ENCHANTMENTS, "minecraft:custom_name"), settings));
+        Action action = StackRules.decide(book(4, 16, StackRules.STORED_ENCHANTMENTS, StackRules.MAX_STACK_SIZE,
+                StackRules.REPAIR_COST), SlotKind.STORAGE, settings);
+        assertEquals(MAKE_NORMAL, action.kind());
+        assertEquals(3, action.extras());
+        assertTrue(action.extrasClean());
+    }
+
+    @Test
+    void anAnvilTakesOneBookFromAStackButHandsAndDispensersDont() {
+        ItemFacts stack = book(6, 16, StackRules.STORED_ENCHANTMENTS, StackRules.MAX_STACK_SIZE);
+        Action action = StackRules.decide(stack, SlotKind.WORKSTATION, settings);
+        assertEquals(MAKE_NORMAL, action.kind());
+        assertEquals(5, action.extras());
+        assertEquals(Action.ExtrasForm.SAME, action.extrasForm());
+        assertEquals(NONE, StackRules.decide(stack, SlotKind.IN_USE, settings).kind());
+        assertEquals(NONE, StackRules.decide(stack, SlotKind.HAND, settings).kind());
+        // Gear in an anvil is split the same way.
+        assertEquals(MAKE_NORMAL, StackRules.decide(stackableElytra(3), SlotKind.WORKSTATION, settings).kind());
+    }
+
+    @Test
+    void turningBooksOffSplitsBookStacks() throws Exception {
+        config.set("stacking.enable_enchanted_book_stacking", "false");
+        Action action = StackRules.decide(book(3, 16, StackRules.STORED_ENCHANTMENTS, StackRules.MAX_STACK_SIZE),
+                SlotKind.STORAGE, settings);
+        assertEquals(MAKE_NORMAL, action.kind());
+        assertEquals(Action.ExtrasForm.SINGLES, action.extrasForm());
+        assertFalse(action.extrasClean());
+    }
+
+    @Test
+    void enchantedGearStillStaysSingleByDefault() {
+        assertFalse(StackRules.isPristine(elytra(1, 1, StackRules.ENCHANTMENTS), settings));
+    }
+
+    private static ItemFacts item(String id, int count, int maxStack, String... patch) {
+        return new ItemFacts(id, 1, false, count, maxStack, Set.of(patch));
+    }
+
+    @Test
+    void everyKindOnTheListStacksWhenPlain() {
+        String[][] cases = {
+                {"minecraft:potion", "POTION"}, {"minecraft:splash_potion", "POTION"},
+                {"minecraft:lingering_potion", "POTION"}, {"minecraft:mushroom_stew", "STEW"},
+                {"minecraft:suspicious_stew", "STEW"}, {"minecraft:beetroot_soup", "STEW"},
+                {"minecraft:rabbit_stew", "STEW"}, {"minecraft:cake", "CAKE"},
+                {"minecraft:water_bucket", "BUCKET"}, {"minecraft:lava_bucket", "BUCKET"},
+                {"minecraft:milk_bucket", "BUCKET"}, {"minecraft:powder_snow_bucket", "BUCKET"},
+                {"minecraft:axolotl_bucket", "BUCKET"}, {"minecraft:tadpole_bucket", "BUCKET"},
+                {"minecraft:oak_boat", "BOAT"}, {"minecraft:cherry_chest_boat", "BOAT"},
+                {"minecraft:bamboo_raft", "BOAT"}, {"minecraft:bamboo_chest_raft", "BOAT"},
+                {"minecraft:chest_minecart", "MINECART"}, {"minecraft:tnt_minecart", "MINECART"},
+                {"minecraft:command_block_minecart", "MINECART"}, {"minecraft:writable_book", "BOOK_AND_QUILL"},
+                {"minecraft:saddle", "HORSE_GEAR"}, {"minecraft:diamond_horse_armor", "HORSE_GEAR"},
+                {"minecraft:red_bed", "BED"}, {"minecraft:totem_of_undying", "TOTEM"},
+                {"minecraft:music_disc_pigstep", "MUSIC_DISC"}, {"minecraft:music_disc_5", "MUSIC_DISC"},
+                {"minecraft:goat_horn", "GOAT_HORN"}, {"minecraft:spyglass", "SPYGLASS"}};
+        for (String[] c : cases) {
+            ItemFacts facts = item(c[0], 1, 1);
+            assertEquals(Category.valueOf(c[1]), StackRules.category(facts, settings), c[0]);
+            Action action = StackRules.decide(facts, SlotKind.STORAGE, settings);
+            assertEquals(MAKE_STACKABLE, action.kind(), c[0]);
+            assertEquals(16, action.maxStack(), c[0]);
+        }
+        assertEquals(Category.NONE, StackRules.category(item("minecraft:bundle", 1, 1), settings));
+        assertEquals(Category.NONE, StackRules.category(item("minecraft:written_book", 1, 1), settings));
+    }
+
+    @Test
+    void potionsBucketsStewsAndHornsStackByWhatTheyHold() {
+        assertTrue(StackRules.isPristine(item("minecraft:potion", 1, 1, "minecraft:potion_contents"), settings));
+        assertTrue(StackRules.isPristine(item("minecraft:suspicious_stew", 1, 1, "minecraft:suspicious_stew_effects"),
+                settings));
+        assertTrue(StackRules.isPristine(item("minecraft:goat_horn", 1, 1, "minecraft:instrument"), settings));
+        assertTrue(StackRules.isPristine(item("minecraft:axolotl_bucket", 1, 1, "minecraft:bucket_entity_data",
+                "minecraft:axolotl/variant"), settings));
+        // A name or custom data is a change, not what the item is.
+        assertFalse(StackRules.isPristine(item("minecraft:potion", 1, 1, "minecraft:potion_contents",
+                "minecraft:custom_name"), settings));
+        assertFalse(StackRules.isPristine(item("minecraft:cake", 1, 1, "minecraft:custom_data"), settings));
+        // Identity data belongs to its own kind only.
+        assertFalse(StackRules.isPristine(item("minecraft:spyglass", 1, 1, "minecraft:potion_contents"), settings));
+    }
+
+    @Test
+    void aWrittenBookAndQuillStaysSingle() {
+        assertFalse(StackRules.isPristine(item("minecraft:writable_book", 1, 1, "minecraft:writable_book_content"),
+                settings));
+    }
+
+    @Test
+    void renamingAPotionStackKeepsThePotionOnTheRest() {
+        Action action = StackRules.decide(item("minecraft:potion", 4, 16, StackRules.MAX_STACK_SIZE,
+                "minecraft:potion_contents", "minecraft:custom_name"), SlotKind.STORAGE, settings);
+        assertEquals(MAKE_NORMAL, action.kind());
+        assertEquals(3, action.extras());
+        assertTrue(action.extrasClean());
+        assertEquals(Set.of("minecraft:potion_contents"), action.extrasKeep());
+    }
+
+    @Test
+    void powderSnowAndBookAndQuillSplitOffOneWhenUsed() {
+        Action snow = StackRules.decide(item("minecraft:powder_snow_bucket", 3, 16, StackRules.MAX_STACK_SIZE),
+                SlotKind.USE, settings);
+        assertEquals(MAKE_NORMAL, snow.kind());
+        assertEquals(2, snow.extras());
+        assertEquals(Action.ExtrasForm.SAME, snow.extrasForm());
+        assertEquals(MAKE_NORMAL, StackRules.decide(item("minecraft:writable_book", 2, 16, StackRules.MAX_STACK_SIZE),
+                SlotKind.USE, settings).kind());
+        // Water buckets, potions and stews hand back the leftover themselves, so they stay stacked.
+        assertEquals(NONE, StackRules.decide(item("minecraft:water_bucket", 3, 16, StackRules.MAX_STACK_SIZE),
+                SlotKind.USE, settings).kind());
+        assertEquals(NONE, StackRules.decide(item("minecraft:potion", 3, 16, StackRules.MAX_STACK_SIZE,
+                "minecraft:potion_contents"), SlotKind.USE, settings).kind());
+    }
+
+    @Test
+    void aFurnaceBurnsOneFilledBucketAtATime() {
+        Action action = StackRules.decide(item("minecraft:lava_bucket", 5, 16, StackRules.MAX_STACK_SIZE),
+                SlotKind.FUEL, settings);
+        assertEquals(MAKE_NORMAL, action.kind());
+        assertEquals(4, action.extras());
+        assertEquals(NONE, StackRules.decide(item("minecraft:coal", 5, 64), SlotKind.FUEL, settings).kind());
+    }
+
+    @Test
+    void eachKindHasItsOwnSwitchAndSize() throws Exception {
+        config.set("stacking.enable_potion_stacking", "false");
+        config.set("stacking.boat_max_stack", "4");
+        assertEquals(NONE, StackRules.decide(item("minecraft:potion", 1, 1, "minecraft:potion_contents"),
+                SlotKind.STORAGE, settings).kind());
+        assertEquals(4, StackRules.decide(item("minecraft:oak_boat", 1, 1), SlotKind.STORAGE, settings).maxStack());
+        assertEquals(16, StackRules.decide(item("minecraft:red_bed", 1, 1), SlotKind.STORAGE, settings).maxStack());
     }
 
     @Test

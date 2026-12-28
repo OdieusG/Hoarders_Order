@@ -16,6 +16,8 @@ public class StackSettings {
     public boolean allowEnchanted() { return bool("allow_matching_enchanted_stacking"); }
     public boolean shulkerEnabled() { return bool("enable_empty_shulker_stacking"); }
     public int shulkerMaxStack() { return integer("empty_shulker_max_stack"); }
+    public boolean enabled(Category category) { return bool(category.enableKey()); }
+    public int maxStack(Category category) { return integer(category.maxStackKey()); }
     public boolean minecartEnabled() { return bool("enable_empty_minecart_stacking"); }
     public int minecartMaxStack() { return integer("empty_minecart_max_stack"); }
     public int checkIntervalTicks() { return Math.max(1, integer("check_interval_ticks")); }

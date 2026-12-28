@@ -43,7 +43,7 @@ final class Nms {
     private final Method itemKey;
     private final Object maxStackSize;
     private final Object maxDamage;
-    private final Object enchantments;
+
 
     private Nms() throws ReflectiveOperationException {
         craftItemStack = Class.forName("org.bukkit.craftbukkit.inventory.CraftItemStack");
@@ -100,7 +100,7 @@ final class Nms {
         Class<?> components = Class.forName("net.minecraft.core.component.DataComponents");
         maxStackSize = components.getField("MAX_STACK_SIZE").get(null);
         maxDamage = components.getField("MAX_DAMAGE").get(null);
-        enchantments = components.getField("ENCHANTMENTS").get(null);
+
     }
 
     /** A public method, found through a public class or interface so it can be called. */
@@ -193,12 +193,13 @@ final class Nms {
         }
 
         @Override
-        public void clean(Object stack, boolean keepEnchantments) {
+        public void clean(Object stack, Set<String> keep) {
             Object split = call(patchSplit, call(getComponentsPatch, stack));
             List<Object> types = new ArrayList<>((Set<?>) call(mapKeySet, call(splitAdded, split)));
             types.addAll((Set<?>) call(splitRemoved, split));
             for (Object type : types) {
-                if (type == maxStackSize || type == maxDamage || (keepEnchantments && type == enchantments)) {
+                if (type == maxStackSize || type == maxDamage
+                        || keep.contains(String.valueOf(call(componentKey, componentRegistry, type)))) {
                     continue;
                 }
                 reset(stack, type);

@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.DispenserMenu;
@@ -24,8 +25,8 @@ import java.util.List;
 /**
  * The inventory pass. Untouched items in a player's inventory or in an open chest, barrel, shulker box, hopper or
  * dispenser get the stackable form (this is also the migration for items made before the mod was added); changed
- * ones go back to single items; gear that is worn or sits in an anvil, grindstone, smithing table or enchanting
- * table becomes one normal item so it wears, enchants and repairs like vanilla.
+ * ones go back to single items; worn gear, and gear or enchanted books in an anvil, grindstone, smithing table or
+ * enchanting table, become one normal item so they wear, enchant and repair like vanilla.
  */
 public final class Normalizer {
     private static final int HOTBAR_AND_MAIN = 36;
@@ -102,12 +103,24 @@ public final class Normalizer {
         if (menu == null || menu == player.inventoryMenu) {
             return;
         }
+        if (menu instanceof AbstractFurnaceMenu) {
+            // Filled buckets burn one at a time, so the empty bucket comes back for each.
+            Slot fuel = menu.slots.get(1);
+            ItemStack stack = fuel.getItem();
+            Action action = Stacks.decide(stack, SlotKind.FUEL);
+            if (action.changes()) {
+                List<ItemStack> extras = Stacks.apply(stack, action);
+                fuel.set(stack);
+                Placement.give(player, extras);
+            }
+            return;
+        }
         int inputs = workstationInputs(menu);
         if (inputs > 0) {
             for (int i = 0; i < inputs && i < menu.slots.size(); i++) {
                 Slot slot = menu.slots.get(i);
                 ItemStack stack = slot.getItem();
-                Action action = Stacks.decide(stack, SlotKind.IN_USE);
+                Action action = Stacks.decide(stack, SlotKind.WORKSTATION);
                 if (action.changes()) {
                     List<ItemStack> extras = Stacks.apply(stack, action);
                     slot.set(stack);

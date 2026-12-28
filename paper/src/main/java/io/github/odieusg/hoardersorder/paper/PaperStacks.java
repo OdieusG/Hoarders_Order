@@ -1,6 +1,7 @@
 package io.github.odieusg.hoardersorder.paper;
 
 import io.github.odieusg.hoardersorder.core.Action;
+import io.github.odieusg.hoardersorder.core.Category;
 import io.github.odieusg.hoardersorder.core.SlotKind;
 import io.github.odieusg.hoardersorder.core.StackRules;
 import io.github.odieusg.hoardersorder.core.StackSettings;
@@ -54,6 +55,12 @@ final class PaperStacks {
             extras.add(nms.toBukkit(extra));
         }
         return extras;
+    }
+
+    /** Which kind the item is, or NONE. */
+    Category category(ItemStack item) {
+        Object handle = item == null ? null : nms.handle(item);
+        return handle == null ? Category.NONE : StackRules.category(nms.facts(handle), settings);
     }
 
     String describe(ItemStack item) {

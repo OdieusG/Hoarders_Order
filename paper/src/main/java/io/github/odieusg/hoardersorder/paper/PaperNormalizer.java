@@ -90,6 +90,16 @@ final class PaperNormalizer implements Runnable {
     private void openInventory(Player player) {
         Inventory top = player.getOpenInventory().getTopInventory();
         InventoryType type = top.getType();
+        if (type == InventoryType.FURNACE || type == InventoryType.SMOKER || type == InventoryType.BLAST_FURNACE) {
+            // Filled buckets burn one at a time, so the empty bucket comes back for each.
+            ItemStack fuel = top.getItem(1);
+            List<ItemStack> extras = stacks.normalize(fuel, SlotKind.FUEL);
+            if (extras != null) {
+                top.setItem(1, fuel);
+                PaperStacks.give(player, extras);
+            }
+            return;
+        }
         int inputs = switch (type) {
             case ANVIL, GRINDSTONE -> 2;
             case SMITHING -> 3;
@@ -99,7 +109,7 @@ final class PaperNormalizer implements Runnable {
         if (inputs > 0) {
             for (int i = 0; i < inputs; i++) {
                 ItemStack item = top.getItem(i);
-                List<ItemStack> extras = stacks.normalize(item, SlotKind.IN_USE);
+                List<ItemStack> extras = stacks.normalize(item, SlotKind.WORKSTATION);
                 if (extras != null) {
                     top.setItem(i, item);
                     PaperStacks.give(player, extras);

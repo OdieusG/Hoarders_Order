@@ -9,14 +9,27 @@ on the client for single-player worlds.
 
 ## What stacks
 
-| Kind | Stacks when | Stays single when | Default stack |
-|---|---|---|---|
-| Gear: anything with durability (tools, weapons, armor, elytra, shields, bows, tridents...) | undamaged, no name, no repair cost, no enchantments, no trim, dye, lore or custom data | any of those changes | 16 |
-| Shulker boxes | empty, no name; only the same colour stacks together | anything inside, a name, a lock or loot table | 64 |
-| Empty minecarts | plain minecart, untouched | chest, hopper, TNT, furnace and command block minecarts never stack | 16 |
-| Items in `extra_item_ids` | untouched (for unlinked redstone parts and remotes from other mods) | any stored link, coordinates, frequency or custom data | 16 (minecart setting) |
+Only exactly identical items stack: same item and same data (the same potion, the same enchantments, the same
+fish in a bucket). A name, damage, contents, a repair cost from an anvil or custom data keeps an item single.
+Anything that holds other items (a filled shulker box, a bundle) stays single.
 
-Potions, suspicious stews, bundles and everything else that is normally unstackable are left alone.
+| Kind | Stacks together when | Default stack |
+|---|---|---|
+| Gear: anything with durability (tools, weapons, armor, elytra, shields, bows, tridents, wolf armor...) | undamaged, no name, no repair cost, no enchantments (unless `allow_matching_enchanted_stacking`), no trim, dye or lore | 16 |
+| Shulker boxes | empty, same colour | 64 |
+| Enchanted books | same enchantments and levels, never through an anvil | 16 |
+| Book and quill | blank | 16 |
+| Potions, splash and lingering potions | same potion | 16 |
+| Mushroom stew, beetroot soup, rabbit stew, suspicious stew | same effects | 16 |
+| Cake | always | 16 |
+| Water, lava, milk, powder snow and mob buckets | same contents, same fish or axolotl | 16 |
+| Boats, rafts and chest boats | same wood | 16 |
+| Minecarts (plain, chest, hopper, TNT, furnace, command block) | same type | 16 |
+| Saddles and horse armor | same kind (and same dye for leather) | 16 |
+| Beds, totems of undying, music discs, goat horns, spyglasses | same colour, song or sound | 16 |
+| Items in `extra_item_ids` | untouched (for unlinked redstone parts and remotes from other mods) | 16 (minecart setting) |
+
+Bundles are left alone: putting items into a stack of bundles would copy the items.
 
 How it behaves in play:
 
@@ -27,6 +40,12 @@ How it behaves in play:
   the others stay stacked and untouched, so nothing is duplicated.
 - **Anvil, grindstone, smithing and enchanting tables** take one item from a stack and give the rest back, so a
   repair or enchant never covers a whole stack.
+- **Using one from a stack takes exactly one:** drinking a potion or milk, eating a stew, emptying a bucket,
+  placing a boat, minecart, bed or cake, playing a disc, saddling a horse and a totem saving you each use one and
+  hand back the bottle, bowl or bucket. Powder snow buckets and books and quills (whose vanilla use replaces the
+  whole hand) split one off first. A furnace burns filled buckets one at a time, so every empty bucket comes back:
+  hoppers only add a lava bucket to an empty fuel slot, and a stack put in by hand is split, the rest going back to
+  you.
 - **Shulker boxes:** placing one from a stack uses one. Mining an empty one gives the stackable kind back; mining a
   filled one gives a single box with everything inside.
 - **Hoppers, droppers and dispensers** move and place one at a time (a dispenser above a rail places one minecart
@@ -48,8 +67,11 @@ reload the file with `/hoardersorder reload`. `/hoardersorder check` describes t
 | `allow_matching_enchanted_stacking` | `false` | Also stack gear with exactly matching enchantments (never after an anvil) |
 | `enable_empty_shulker_stacking` | `true` | Let empty shulker boxes stack |
 | `empty_shulker_max_stack` | `64` | Stack size for empty shulker boxes |
-| `enable_empty_minecart_stacking` | `true` | Let empty minecarts (and `extra_item_ids`) stack |
+| `enable_enchanted_book_stacking` | `true` | Let identical enchanted books stack |
+| `enchanted_book_max_stack` | `16` | Stack size for enchanted books |
+| `enable_empty_minecart_stacking` | `true` | Let minecarts (and `extra_item_ids`) stack |
 | `empty_minecart_max_stack` | `16` | Stack size for minecarts and `extra_item_ids` |
+| `enable_<kind>_stacking` / `<kind>_max_stack` | `true` / `16` | The same pair for `book_and_quill`, `potion`, `stew`, `cake`, `filled_bucket`, `boat`, `horse_gear`, `bed`, `totem`, `music_disc`, `goat_horn` and `spyglass` |
 | `blacklist_item_ids` | `[]` | Item ids that never stack |
 | `extra_item_ids` | `[]` | Other unstackable item ids that stack while untouched |
 | `check_interval_ticks` | `1` | Ticks between inventory checks (raise it on very busy servers) |
@@ -75,6 +97,8 @@ stacks correctly with nothing installed. The hooks:
 | Inventory pass (players, open storage, worn gear, anvil inputs) | `MinecraftServerTickMixin` -> `Normalizer` | scheduler task -> `PaperNormalizer` |
 | Dropped items become stackable | `ItemEntityMixin` (`ItemEntity.setItem`) | `ItemSpawnEvent` |
 | One item splits off just before it takes wear | `ItemStackWearMixin` (`ItemStack.hurtAndBreak`) | interact, attack and mob-hurt events, one step earlier |
+| One item splits off before a use that replaces the hand | `ServerPlayerGameModeMixin` (`useItem`, `useItemOn`) | interact events |
+| Furnaces take one filled bucket of fuel at a time | `AbstractFurnaceBlockEntityMixin` (`canPlaceItem`) | `InventoryMoveItemEvent` |
 | Dispensers split stacked gear before firing | `DispenserBlockMixin` | `BlockPreDispenseEvent` |
 
 Paper's API can't remove a component on every version, so `Nms` reaches Minecraft's item stacks by their Mojang

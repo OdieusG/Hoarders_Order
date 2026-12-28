@@ -74,7 +74,7 @@ if not os.environ.get('BOTONLY'):
     o = item_at(0, -50, 0, '{id:"minecraft:minecart",count:1}')
     check('dropped minecart becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
     o = item_at(0, -50, 0, '{id:"minecraft:chest_minecart",count:1}')
-    check('dropped chest minecart left alone', 'max_stack_size' not in o, o)
+    check('dropped chest minecart becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
     # shulker boxes: place then break
     c('kill @e[type=item]'); c('setblock 2 -60 0 minecraft:red_shulker_box'); c('setblock 2 -60 0 minecraft:air destroy'); time.sleep(0.5)
     o = c('data get entity @e[type=item,limit=1,sort=nearest,x=2,y=-60,z=0] Item')
@@ -95,6 +95,32 @@ if not os.environ.get('BOTONLY'):
     c('setblock 6 -58 0 minecraft:redstone_block'); time.sleep(1.5)
     o = ' | '.join(c(f'data get block 6 -59 0 Items[{i}]') for i in range(3))
     check('dispenser turns stacked shears into normal singles', o.count('minecraft:shears') == 3 and 'max_stack_size' not in o and o.count('count: 1') == 3, o)
+    ver = os.path.basename(os.path.normpath(rundir))
+    old_books = re.match(r'^1\.21\.[1-4]$', ver) is not None
+    BOOK = '{"minecraft:stored_enchantments":{levels:{"minecraft:mending":1}}}' if old_books else '{"minecraft:stored_enchantments":{"minecraft:mending":1}}'
+    o = item_at(0, -50, 0, '{id:"minecraft:enchanted_book",count:1,components:' + BOOK + '}')
+    check('dropped Mending book becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
+    o = item_at(0, -50, 0, '{id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:regeneration"}}}')
+    check('dropped potion becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
+    o = item_at(0, -50, 0, '{id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:regeneration"},"minecraft:custom_name":"\\"Bob\\""}}')
+    check('dropped named potion stays single', 'max_stack_size' not in o, o)
+    for item in ['lava_bucket', 'oak_boat', 'chest_minecart', 'red_bed', 'totem_of_undying', 'music_disc_cat', 'saddle', 'spyglass', 'cake', 'mushroom_stew', 'writable_book']:
+        o = item_at(0, -50, 0, '{id:"minecraft:' + item + '",count:1}')
+        check(f'dropped {item} becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
+    o = item_at(0, -50, 0, '{id:"minecraft:bundle",count:1}')
+    check('dropped bundle left alone', 'max_stack_size' not in o, o)
+    # dispenser empties one water bucket from a stack and keeps the empty bucket
+    c('setblock 8 -59 0 minecraft:dispenser[facing=down]{Items:[{Slot:0b,id:"minecraft:water_bucket",count:3,components:{"minecraft:max_stack_size":16}}]}')
+    c('setblock 8 -58 0 minecraft:redstone_block'); time.sleep(1.5)
+    o1 = c('execute if items block 8 -59 0 container.* minecraft:water_bucket'); o2 = c('execute if items block 8 -59 0 container.* minecraft:bucket')
+    check('dispenser empties 1 water bucket from 3 and keeps the empty bucket', re.search(r'(?i)count: ?2\b', o1) is not None and re.search(r'(?i)count: ?1\b', o2) is not None, o1 + ' | ' + o2)
+    c('fill 7 -60 -1 9 -60 1 minecraft:air')
+    # hoppers feed a furnace one lava bucket at a time
+    c('setblock 12 -60 0 minecraft:furnace')
+    c('setblock 13 -60 0 minecraft:hopper[facing=west]{Items:[{Slot:0b,id:"minecraft:lava_bucket",count:3,components:{"minecraft:max_stack_size":16}}]}')
+    time.sleep(2.5)
+    o1 = c('execute if items block 12 -60 0 container.1 minecraft:lava_bucket'); o2 = c('execute if items block 13 -60 0 container.* minecraft:lava_bucket')
+    check('hopper puts only 1 lava bucket into a furnace fuel slot', re.search(r'(?i)count: ?1\b', o1) is not None and re.search(r'(?i)count: ?2\b', o2) is not None, o1 + ' | ' + o2)
     # config set changes the stack size live
     check('set command', 'pristine_gear_max_stack = 8' in c('hoardersorder set stacking.pristine_gear_max_stack 8'))
     o = item_at(0, -50, 0, '{id:"minecraft:elytra",count:1}')

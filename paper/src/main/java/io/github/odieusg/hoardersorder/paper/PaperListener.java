@@ -1,5 +1,6 @@
 package io.github.odieusg.hoardersorder.paper;
 
+import io.github.odieusg.hoardersorder.core.Category;
 import io.github.odieusg.hoardersorder.core.SlotKind;
 import io.papermc.paper.event.block.BlockPreDispenseEvent;
 import org.bukkit.Location;
@@ -17,6 +18,8 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EntityEquipment;
@@ -103,6 +106,20 @@ final class PaperListener implements Listener {
         }
     }
 
+    /** Hoppers put filled buckets into a furnace's fuel slot one at a time, so every empty bucket comes back. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onHopperMove(InventoryMoveItemEvent event) {
+        Inventory destination = event.getDestination();
+        InventoryType type = destination.getType();
+        if (type != InventoryType.FURNACE && type != InventoryType.SMOKER && type != InventoryType.BLAST_FURNACE) {
+            return;
+        }
+        ItemStack fuel = destination.getItem(1);
+        if (fuel != null && !fuel.getType().isAir() && stacks.category(event.getItem()) == Category.BUCKET) {
+            event.setCancelled(true);
+        }
+    }
+
     /** Stacked gear in a dispenser becomes normal single items before it fires, so shears and flint wear out. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPreDispense(BlockPreDispenseEvent event) {
@@ -154,7 +171,10 @@ final class PaperListener implements Listener {
         if (item == null || item.getType().isAir() || ARMOR.contains(item.getType().getEquipmentSlot())) {
             return;
         }
-        List<ItemStack> extras = stacks.normalize(item, SlotKind.IN_USE);
+        // Gear splits before it can take wear; a few other items (powder snow bucket, book and quill) split
+        // because their use replaces the whole hand.
+        SlotKind kind = stacks.category(item) == Category.GEAR ? SlotKind.IN_USE : SlotKind.USE;
+        List<ItemStack> extras = stacks.normalize(item, kind);
         if (extras == null) {
             return;
         }

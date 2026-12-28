@@ -82,8 +82,8 @@ public final class Stacks {
         }
 
         @Override
-        public void clean(ItemStack stack, boolean keepEnchantments) {
-            Stacks.clean(stack, keepEnchantments);
+        public void clean(ItemStack stack, Set<String> keep) {
+            Stacks.clean(stack, keep);
         }
     };
 
@@ -103,7 +103,7 @@ public final class Stacks {
     }
 
     /** Resets every change except this mod's markers (and enchantments when asked), leaving an untouched item. */
-    private static void clean(ItemStack stack, boolean keepEnchantments) {
+    private static void clean(ItemStack stack, Set<String> keep) {
         DataComponentPatch.SplitResult split = stack.getComponentsPatch().split();
         List<DataComponentType<?>> types = new ArrayList<>(split.added().keySet());
         types.addAll(split.removed());
@@ -111,7 +111,7 @@ public final class Stacks {
             if (type == DataComponents.MAX_STACK_SIZE || type == DataComponents.MAX_DAMAGE) {
                 continue;
             }
-            if (keepEnchantments && type == DataComponents.ENCHANTMENTS) {
+            if (keep.contains(String.valueOf(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type)))) {
                 continue;
             }
             reset(stack, type);

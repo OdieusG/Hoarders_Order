@@ -12,7 +12,8 @@ package io.github.odieusg.hoardersorder.core;
  * @param extrasClean for {@link Kind#MAKE_NORMAL}: true when the extras must be reset to an untouched item
  *                    (the stack was changed as a whole, e.g. renamed), so only the one kept item carries the
  *                    change and nothing is duplicated
- * @param extrasKeepEnchantments when cleaning extras, whether enchantments stay on them
+ * @param extrasKeep  when cleaning extras, the component ids that stay (what the item is, like a potion's
+ *                    contents, and gear's enchantments when matching enchantments may stack)
  */
 public record Action(
         Kind kind,
@@ -21,9 +22,13 @@ public record Action(
         int extras,
         ExtrasForm extrasForm,
         boolean extrasClean,
-        boolean extrasKeepEnchantments
+        java.util.Set<String> extrasKeep
 ) {
-    public static final Action NONE = new Action(Kind.NONE, 0, 0, 0, ExtrasForm.SAME, false, false);
+    public static final Action NONE = new Action(Kind.NONE, 0, 0, 0, ExtrasForm.SAME, false, java.util.Set.of());
+
+    public Action {
+        extrasKeep = java.util.Set.copyOf(extrasKeep);
+    }
 
     public enum Kind {
         /** Leave it alone. */

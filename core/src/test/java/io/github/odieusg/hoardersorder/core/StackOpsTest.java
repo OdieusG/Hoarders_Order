@@ -39,8 +39,8 @@ class StackOpsTest {
             stack.max = 1;
             stack.changes.remove("marker");
         }
-        @Override public void clean(Fake stack, boolean keepEnchantments) {
-            stack.changes.removeIf(c -> !c.equals("marker") && !(keepEnchantments && c.equals("enchantments")));
+        @Override public void clean(Fake stack, Set<String> keep) {
+            stack.changes.removeIf(c -> !c.equals("marker") && !keep.contains(c));
         }
     }
 
@@ -50,7 +50,7 @@ class StackOpsTest {
     void makeStackableKeepsTheCountAndSplitsOverflow() {
         Fake stack = new Fake(20);
         List<Fake> extras = ops.apply(stack, new Action(Action.Kind.MAKE_STACKABLE, 16, 16, 4,
-                Action.ExtrasForm.SAME, false, true));
+                Action.ExtrasForm.SAME, false, Set.of()));
         assertEquals(16, stack.count);
         assertEquals(16, stack.max);
         assertEquals(1, extras.size());
@@ -62,7 +62,7 @@ class StackOpsTest {
     void aRenamedStackKeepsTheNameOnOneItemOnly() {
         Fake stack = new Fake(5, "marker", "custom_name");
         List<Fake> extras = ops.apply(stack, new Action(Action.Kind.MAKE_NORMAL, 16, 1, 4,
-                Action.ExtrasForm.STACKABLE, true, false));
+                Action.ExtrasForm.STACKABLE, true, Set.of()));
         assertEquals(1, stack.count);
         assertEquals(1, stack.max);
         assertEquals(Set.of("custom_name"), stack.changes);
@@ -72,11 +72,20 @@ class StackOpsTest {
     }
 
     @Test
+    void aRenamedPotionStackKeepsItsPotionOnTheOthers() {
+        Fake stack = new Fake(3, "marker", "potion_contents", "custom_name");
+        List<Fake> extras = ops.apply(stack, new Action(Action.Kind.MAKE_NORMAL, 16, 1, 2,
+                Action.ExtrasForm.STACKABLE, true, Set.of("potion_contents")));
+        assertEquals(Set.of("potion_contents", "custom_name"), stack.changes);
+        assertEquals(Set.of("marker", "potion_contents"), extras.get(0).changes);
+    }
+
+    @Test
     void wornGearLeavesTheRestOfTheStackAsItWas() {
         Fake stack = new Fake(3, "marker");
         stack.max = 16;
         List<Fake> extras = ops.apply(stack, new Action(Action.Kind.MAKE_NORMAL, 16, 1, 2,
-                Action.ExtrasForm.SAME, false, true));
+                Action.ExtrasForm.SAME, false, Set.of()));
         assertEquals(1, stack.count);
         assertFalse(stack.changes.contains("marker"));
         assertEquals(2, extras.get(0).count);
@@ -87,7 +96,7 @@ class StackOpsTest {
     void turnedOffKindsBecomeSingles() {
         Fake stack = new Fake(3, "marker");
         List<Fake> extras = ops.apply(stack, new Action(Action.Kind.MAKE_NORMAL, 1, 1, 2,
-                Action.ExtrasForm.SINGLES, false, true));
+                Action.ExtrasForm.SINGLES, false, Set.of()));
         assertEquals(2, extras.size());
         for (Fake extra : extras) {
             assertEquals(1, extra.count);

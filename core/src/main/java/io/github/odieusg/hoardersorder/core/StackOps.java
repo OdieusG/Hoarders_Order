@@ -20,8 +20,8 @@ public interface StackOps<S> {
     /** Removes this mod's markers, giving back the item's own stack size and durability. */
     void toNormal(S stack);
 
-    /** Resets every other change, leaving an untouched item (keeping enchantments when asked). */
-    void clean(S stack, boolean keepEnchantments);
+    /** Resets every other change except the given component ids, leaving an untouched item of the same kind. */
+    void clean(S stack, java.util.Set<String> keep);
 
     /**
      * Applies an action to the stack in place and returns what must move out of its slot. Nothing is created
@@ -51,7 +51,7 @@ public interface StackOps<S> {
                     case STACKABLE -> {
                         S extra = copyWithCount(template, action.extras());
                         if (action.extrasClean()) {
-                            clean(extra, action.extrasKeepEnchantments());
+                            clean(extra, action.extrasKeep());
                         }
                         toStackable(extra, action.maxStack());
                         extras.add(extra);
@@ -59,7 +59,7 @@ public interface StackOps<S> {
                     case SINGLES -> {
                         S single = copyWithCount(template, 1);
                         if (action.extrasClean()) {
-                            clean(single, action.extrasKeepEnchantments());
+                            clean(single, action.extrasKeep());
                         }
                         toNormal(single);
                         for (int i = 0; i < action.extras(); i++) {

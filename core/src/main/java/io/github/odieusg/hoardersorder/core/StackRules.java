@@ -17,10 +17,32 @@ public final class StackRules {
     public static final String MAX_DAMAGE = "minecraft:max_damage";
     public static final String NO_MAX_DAMAGE = "!" + MAX_DAMAGE;
     public static final String ENCHANTMENTS = "minecraft:enchantments";
+    public static final String STORED_ENCHANTMENTS = "minecraft:stored_enchantments";
     public static final String REPAIR_COST = "minecraft:repair_cost";
     public static final String MINECART = "minecraft:minecart";
+    public static final String ENCHANTED_BOOK = "minecraft:enchanted_book";
 
     private static final Pattern SHULKER = Pattern.compile("minecraft:([a-z_]+_)?shulker_box");
+    private static final Pattern BOAT = Pattern.compile("minecraft:[a-z_]+_(boat|raft)");
+    private static final Pattern BED = Pattern.compile("minecraft:[a-z_]+_bed");
+    private static final Pattern MUSIC_DISC = Pattern.compile("minecraft:music_disc_[a-z0-9_]+");
+    private static final Pattern HORSE_ARMOR = Pattern.compile("minecraft:[a-z_]+_horse_armor");
+    private static final Set<String> MINECARTS = Set.of(MINECART, "minecraft:chest_minecart",
+            "minecraft:hopper_minecart", "minecraft:tnt_minecart", "minecraft:furnace_minecart",
+            "minecraft:command_block_minecart");
+    private static final Set<String> POTIONS = Set.of("minecraft:potion", "minecraft:splash_potion",
+            "minecraft:lingering_potion");
+    private static final Set<String> STEWS = Set.of("minecraft:mushroom_stew", "minecraft:beetroot_soup",
+            "minecraft:rabbit_stew", "minecraft:suspicious_stew");
+    private static final Set<String> BUCKETS = Set.of("minecraft:water_bucket", "minecraft:lava_bucket",
+            "minecraft:milk_bucket", "minecraft:powder_snow_bucket", "minecraft:pufferfish_bucket",
+            "minecraft:salmon_bucket", "minecraft:cod_bucket", "minecraft:tropical_fish_bucket",
+            "minecraft:axolotl_bucket", "minecraft:tadpole_bucket");
+    /**
+     * Items whose vanilla use replaces whatever is in the hand (a powder snow bucket becomes one empty bucket;
+     * signing a book and quill makes one written book), so the one being used is split off first.
+     */
+    private static final Set<String> SPLIT_ON_USE = Set.of("minecraft:powder_snow_bucket", "minecraft:writable_book");
 
     private StackRules() {
     }
@@ -39,8 +61,47 @@ public final class StackRules {
         if (SHULKER.matcher(id).matches()) {
             return Category.SHULKER;
         }
-        if (MINECART.equals(id)) {
+        if (ENCHANTED_BOOK.equals(id)) {
+            return Category.BOOK;
+        }
+        if (id.equals("minecraft:writable_book")) {
+            return Category.BOOK_AND_QUILL;
+        }
+        if (POTIONS.contains(id)) {
+            return Category.POTION;
+        }
+        if (STEWS.contains(id)) {
+            return Category.STEW;
+        }
+        if (id.equals("minecraft:cake")) {
+            return Category.CAKE;
+        }
+        if (BUCKETS.contains(id)) {
+            return Category.BUCKET;
+        }
+        if (BOAT.matcher(id).matches()) {
+            return Category.BOAT;
+        }
+        if (MINECARTS.contains(id)) {
             return Category.MINECART;
+        }
+        if (id.equals("minecraft:saddle") || HORSE_ARMOR.matcher(id).matches()) {
+            return Category.HORSE_GEAR;
+        }
+        if (BED.matcher(id).matches()) {
+            return Category.BED;
+        }
+        if (id.equals("minecraft:totem_of_undying")) {
+            return Category.TOTEM;
+        }
+        if (MUSIC_DISC.matcher(id).matches()) {
+            return Category.MUSIC_DISC;
+        }
+        if (id.equals("minecraft:goat_horn")) {
+            return Category.GOAT_HORN;
+        }
+        if (id.equals("minecraft:spyglass")) {
+            return Category.SPYGLASS;
         }
         if (settings.extraItems().contains(id)) {
             return Category.EXTRA;
@@ -50,12 +111,10 @@ public final class StackRules {
 
     /** The stack size for a category, or 1 when stacking is off for it. */
     public static int maxStack(Category category, StackSettings settings) {
-        return switch (category) {
-            case GEAR -> settings.gearEnabled() ? settings.gearMaxStack() : 1;
-            case SHULKER -> settings.shulkerEnabled() ? settings.shulkerMaxStack() : 1;
-            case MINECART, EXTRA -> settings.minecartEnabled() ? settings.minecartMaxStack() : 1;
-            case NONE -> 1;
-        };
+        if (category == Category.NONE || !settings.enabled(category)) {
+            return 1;
+        }
+        return settings.maxStack(category);
     }
 
     /** The stack carries this mod's per-stack stack size (the item is normally unstackable). */
@@ -84,6 +143,10 @@ public final class StackRules {
             if (markers.contains(key)) {
                 continue;
             }
+            if (category.isIdentity(key)) {
+                // What the item is (a potion's contents, a book's enchantments); only identical ones merge.
+                continue;
+            }
             if (enchantmentsAllowed && key.equals(ENCHANTMENTS)) {
                 continue;
             }
@@ -106,7 +169,13 @@ public final class StackRules {
         boolean stackable = isStackable(facts);
         boolean pristine = isPristine(facts, settings);
         int max = maxStack(category, settings);
-        boolean inUse = slot == SlotKind.IN_USE && category == Category.GEAR;
+        boolean inUse = switch (slot) {
+            case IN_USE -> category == Category.GEAR;
+            case WORKSTATION -> category == Category.GEAR || category == Category.BOOK;
+            case USE -> SPLIT_ON_USE.contains(facts.itemId());
+            case FUEL -> category == Category.BUCKET;
+            default -> false;
+        };
 
         if (stackable) {
             if (!pristine || max <= 1) {
@@ -117,17 +186,17 @@ public final class StackRules {
                 int extras = facts.count() - 1;
                 Action.ExtrasForm form = max > 1 ? Action.ExtrasForm.STACKABLE : Action.ExtrasForm.SINGLES;
                 return new Action(Action.Kind.MAKE_NORMAL, max, 1, extras, form, changed,
-                        settings.allowEnchanted() && !facts.patch().contains(REPAIR_COST));
+                        keepOnExtras(category, facts, settings));
             }
             if (inUse) {
                 // Worn, used, or in an anvil: exactly one item, in its normal form; the rest stay stacked.
                 return new Action(Action.Kind.MAKE_NORMAL, max, 1, facts.count() - 1, Action.ExtrasForm.SAME,
-                        false, true);
+                        false, Set.of());
             }
             if (facts.maxStack() != max || !hasAllMarkers(facts, category)) {
                 int keep = Math.min(facts.count(), max);
                 return new Action(Action.Kind.SET_MAX, max, keep, facts.count() - keep, Action.ExtrasForm.SAME,
-                        false, true);
+                        false, Set.of());
             }
             return Action.NONE;
         }
@@ -135,9 +204,24 @@ public final class StackRules {
         if (pristine && max > 1 && (slot == SlotKind.STORAGE || slot == SlotKind.ITEM_ENTITY)) {
             int keep = Math.min(facts.count(), max);
             return new Action(Action.Kind.MAKE_STACKABLE, max, keep, facts.count() - keep, Action.ExtrasForm.SAME,
-                    false, true);
+                    false, Set.of());
         }
         return Action.NONE;
+    }
+
+    /** What stays on the other items when one item of a changed stack keeps the change. */
+    private static Set<String> keepOnExtras(Category category, ItemFacts facts, StackSettings settings) {
+        Set<String> keep = new java.util.HashSet<>();
+        for (String key : facts.patch()) {
+            if (category.isIdentity(key)) {
+                keep.add(key);
+            }
+        }
+        // Enchantments that came from an anvil (repair cost) are the change itself, so they don't stay.
+        if (category == Category.GEAR && settings.allowEnchanted() && !facts.patch().contains(REPAIR_COST)) {
+            keep.add(ENCHANTMENTS);
+        }
+        return keep;
     }
 
     /** One line describing an item, for the check command. */
