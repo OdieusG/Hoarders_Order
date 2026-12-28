@@ -11,6 +11,7 @@ import os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+REPO = '/tmp/ho'
 from rcon import Rcon
 task, rundir, log = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(rundir, exist_ok=True)
@@ -99,7 +100,8 @@ if not os.environ.get('BOTONLY'):
     old_books = re.match(r'^1\.21\.[1-4]$', ver) is not None
     BOOK = '{"minecraft:stored_enchantments":{levels:{"minecraft:mending":1}}}' if old_books else '{"minecraft:stored_enchantments":{"minecraft:mending":1}}'
     o = item_at(0, -50, 0, '{id:"minecraft:enchanted_book",count:1,components:' + BOOK + '}')
-    check('dropped Mending book becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
+    o2 = c('data get entity @e[type=item,limit=1,sort=nearest,x=0,y=-50,z=0] Item.components."minecraft:max_stack_size"')
+    check('dropped Mending book becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None or re.search(r'data: ?16\b', o2) is not None, o + ' | ' + o2)
     o = item_at(0, -50, 0, '{id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:regeneration"}}}')
     check('dropped potion becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
     o = item_at(0, -50, 0, '{id:"minecraft:potion",count:1,components:{"minecraft:potion_contents":{potion:"minecraft:regeneration"},"minecraft:custom_name":"\\"Bob\\""}}')
@@ -141,7 +143,7 @@ if '-forge:' in task:
 if botver:
     c('op Tester')
     try:
-        b = subprocess.run(['node', os.path.join(HERE, 'bot.js'), botver], capture_output=True, text=True, timeout=300)
+        b = subprocess.run(['node', '/tmp/bot/bot.js', botver], capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired as e:
         b = subprocess.CompletedProcess(e.cmd, 1, (e.stdout or b'').decode() if isinstance(e.stdout, bytes) else (e.stdout or ''), '')
         results.append(('bot: finished in time', False))
