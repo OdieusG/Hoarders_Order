@@ -87,6 +87,27 @@ bot.once('spawn', async () => {
     await expectCount('attack: the sword in hand took wear', 'entity Tester weapon.mainhand', 'minecraft:diamond_sword[minecraft:max_stack_size=1]', 1)
     await expectCount('attack: the other sword stays stacked', 'entity Tester container.*', 'minecraft:diamond_sword[minecraft:max_stack_size=16]', 1)
     await cmd('kill @e[type=minecraft:pig]')
+    // 5b. matching enchanted gear stacks; mining with one wears only that one and every pickaxe keeps its enchantment
+    const ench = (e) => /^1\.21\.[1-4]$/.test(version) ? `{levels:{"minecraft:${e}":2}}` : `{"minecraft:${e}":2}`
+    await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+    await cmd(`give Tester minecraft:diamond_sword[minecraft:enchantments=${ench('sharpness')}] 3`, 800)
+    await cmd(`give Tester minecraft:diamond_sword[minecraft:enchantments=${ench('sharpness')},minecraft:repair_cost=1]`, 800)
+    await expectCount('enchanted: 3 matching Sharpness swords stack', 'entity Tester container.*', `minecraft:diamond_sword[minecraft:enchantments=${ench('sharpness')},minecraft:max_stack_size=16]`, 3)
+    await expectCount('enchanted: an anvil-made Sharpness sword stays single', 'entity Tester container.*', 'minecraft:diamond_sword[minecraft:repair_cost=1,minecraft:max_stack_size=1]', 1)
+    await cmd('clear Tester'); bot.setQuickBarSlot(8); await sleep(300)
+    await cmd(`give Tester minecraft:iron_pickaxe[minecraft:enchantments=${ench('efficiency')}] 3`, 800)
+    bot.setQuickBarSlot(0); await sleep(400)
+    await cmd('setblock 0 -60 2 minecraft:stone'); await sleep(400)
+    const eblock = bot.blockAt(new Vec3(0, -60, 2))
+    // mineflayer can't work out dig time for enchanted tools ("enchantments is not iterable"), so dig with raw packets.
+    if (eblock) {
+      await bot.lookAt(eblock.position.offset(0.5, 0.5, 0.5), true)
+      const loc = { x: 0, y: -60, z: 2 }
+      bot._client.write('block_dig', { status: 0, location: loc, face: 1, sequence: 1 }); await sleep(1500)
+      bot._client.write('block_dig', { status: 2, location: loc, face: 1, sequence: 2 }); await sleep(900)
+    }
+    await expectCount('enchanted: the pickaxe in hand took 1 wear and kept Efficiency', 'entity Tester weapon.mainhand', `minecraft:iron_pickaxe[minecraft:enchantments=${ench('efficiency')},minecraft:damage=1]`, 1)
+    await expectCount('enchanted: the other 2 stay stacked with Efficiency', 'entity Tester container.*', `minecraft:iron_pickaxe[minecraft:enchantments=${ench('efficiency')},minecraft:max_stack_size=16]`, 2)
     // 6. opening a chest merges old empty shulkers (migration); a filled one stays apart
     await cmd('setblock 3 -60 0 minecraft:chest{Items:[{Slot:0b,id:"minecraft:red_shulker_box",count:1},{Slot:1b,id:"minecraft:red_shulker_box",count:1},{Slot:2b,id:"minecraft:red_shulker_box",count:1,components:{"minecraft:container":[{slot:0,item:{id:"minecraft:dirt",count:1}}]}}]}')
     await sleep(500)

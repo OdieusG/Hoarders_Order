@@ -72,6 +72,13 @@ if not os.environ.get('BOTONLY'):
     check('dropped damaged elytra stays single', 'max_stack_size' not in o and 'damage' in o, o)
     o = item_at(0, -50, 0, '{id:"minecraft:diamond_sword",count:1,components:{"minecraft:custom_name":"\\"Bob\\""}}')
     check('dropped renamed sword stays single', 'max_stack_size' not in o, o)
+    old_ench = re.match(r'^1\.21\.[1-4]$', os.path.basename(os.path.normpath(rundir))) is not None
+    ENCH = '{levels:{"minecraft:sharpness":2}}' if old_ench else '{"minecraft:sharpness":2}'
+    o = item_at(0, -50, 0, '{id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":' + ENCH + '}}')
+    o2 = c('data get entity @e[type=item,limit=1,sort=nearest,x=0,y=-50,z=0] Item.components."minecraft:max_stack_size"')
+    check('dropped Sharpness sword becomes stackable (16) and keeps Sharpness', 'sharpness' in o and (re.search(r'max_stack_size"?: ?16', o) is not None or re.search(r'data: ?16\b', o2) is not None), o + ' | ' + o2)
+    o = item_at(0, -50, 0, '{id:"minecraft:diamond_sword",count:1,components:{"minecraft:enchantments":' + ENCH + ',"minecraft:repair_cost":1}}')
+    check('dropped anvil-made Sharpness sword stays single', 'max_stack_size' not in o, o)
     o = item_at(0, -50, 0, '{id:"minecraft:minecart",count:1}')
     check('dropped minecart becomes stackable (16)', re.search(r'max_stack_size"?: ?16', o) is not None, o)
     o = item_at(0, -50, 0, '{id:"minecraft:chest_minecart",count:1}')
@@ -92,10 +99,15 @@ if not os.environ.get('BOTONLY'):
     o1 = c('execute if entity @e[type=minecart]'); o2 = c('data get block 4 -59 0 Items[0].count')
     check('dispenser places exactly 1 minecart from a stack of 5', re.search(r'(?i)count: ?1\b', o1) is not None and re.search(r'\b4\b', o2) is not None, o1 + ' | ' + o2)
     # dispenser splits stacked shears before firing
+    ENCH_UNB = '{levels:{"minecraft:unbreaking":1}}' if re.match(r'^1\.21\.[1-4]$', os.path.basename(os.path.normpath(rundir))) else '{"minecraft:unbreaking":1}'
     c('setblock 6 -59 0 minecraft:dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:shears",count:3,components:' + GEAR + '}]}')
     c('setblock 6 -58 0 minecraft:redstone_block'); time.sleep(1.5)
     o = ' | '.join(c(f'data get block 6 -59 0 Items[{i}]') for i in range(3))
     check('dispenser turns stacked shears into normal singles', o.count('minecraft:shears') == 3 and 'max_stack_size' not in o and o.count('count: 1') == 3, o)
+    c('setblock 16 -59 0 minecraft:dispenser[facing=up]{Items:[{Slot:0b,id:"minecraft:shears",count:3,components:{"minecraft:max_stack_size":16,"!minecraft:max_damage":{},"minecraft:enchantments":' + ENCH_UNB + '}}]}')
+    c('setblock 16 -58 0 minecraft:redstone_block'); time.sleep(1.5)
+    o = ' | '.join(c(f'data get block 16 -59 0 Items[{i}]') for i in range(3))
+    check('dispenser turns stacked Unbreaking shears into 3 normal singles that all keep Unbreaking', o.count('minecraft:shears') == 3 and o.count('unbreaking') == 3 and 'max_stack_size' not in o, o)
     ver = os.path.basename(os.path.normpath(rundir))
     old_books = re.match(r'^1\.21\.[1-4]$', ver) is not None
     BOOK = '{"minecraft:stored_enchantments":{levels:{"minecraft:mending":1}}}' if old_books else '{"minecraft:stored_enchantments":{"minecraft:mending":1}}'
@@ -162,5 +174,7 @@ try:
 except Exception:
     p.kill()
 failed = [n for n, ok in results if not ok]
+for n in failed:
+    print('FAIL ' + n)
 print(f'RESULT {len(results) - len(failed)}/{len(results)} passed')
 sys.exit(1 if failed else 0)

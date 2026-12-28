@@ -2,7 +2,7 @@
 
 A Minecraft mod for Paper, Fabric, NeoForge and Forge (Minecraft 1.21.1 to 26.4.1). Normally unstackable items
 stack while they are pristine, empty and unchanged: spare elytra, armor and tools, empty shulker boxes, empty
-minecarts. The moment one gains wear, contents, enchantments or a name, it is a single item again.
+minecarts. The moment one gains wear, contents or a name, it is a single item again.
 
 On a server, players don't need to install anything. The Fabric, NeoForge and Forge builds can also be installed
 on the client for single-player worlds.
@@ -15,7 +15,7 @@ Anything that holds other items (a filled shulker box, a bundle) stays single.
 
 | Kind | Stacks together when | Default stack |
 |---|---|---|
-| Gear: anything with durability (tools, weapons, armor, elytra, shields, bows, tridents, wolf armor...) | undamaged, no name, no repair cost, no enchantments (unless `allow_matching_enchanted_stacking`), no trim, dye or lore | 16 |
+| Gear: anything with durability (tools, weapons, armor, elytra, shields, bows, tridents, wolf armor...) | undamaged, no name, no repair cost, no trim, dye or lore; enchanted gear stacks only with exactly the same enchantments and levels (turn off with `allow_matching_enchanted_stacking`) | 16 |
 | Shulker boxes | empty, same colour | 64 |
 | Enchanted books | same enchantments and levels, never through an anvil | 16 |
 | Book and quill | blank | 16 |
@@ -36,8 +36,12 @@ How it behaves in play:
 - **Equip and use:** right-clicking a stack of 3 elytra puts 1 on and leaves 2 in your hand. Using a stacked tool,
   weapon or shield (mining, attacking, shooting, shearing) uses one: it takes the wear and stays in your hand, and
   the rest of the stack moves to your inventory.
-- **Changes split off one item:** renaming, enchanting or damaging a stack (even by command) leaves one changed item;
+- **Changes split off one item:** renaming or damaging a stack (even by command) leaves one changed item;
   the others stay stacked and untouched, so nothing is duplicated.
+- **Enchanted gear:** a stack of matching enchanted swords, armor or tools works like any gear stack. The one you
+  use, wear or fire takes the wear and keeps its enchantments; the rest stay stacked with theirs. Gear enchanted in
+  an anvil (it has a repair cost) never stacks. A command that enchants a whole held stack (operators only, such as
+  `/enchant`) enchants every item in it; turn `allow_matching_enchanted_stacking` off if that matters on your server.
 - **Anvil, grindstone, smithing and enchanting tables** take one item from a stack and give the rest back, so a
   repair or enchant never covers a whole stack.
 - **Using one from a stack takes exactly one:** drinking a potion or milk, eating a stew, emptying a bucket,
@@ -64,7 +68,7 @@ reload the file with `/hoardersorder reload`. `/hoardersorder check` describes t
 |---|---|---|
 | `enable_pristine_gear_stacking` | `true` | Let pristine gear stack |
 | `pristine_gear_max_stack` | `16` | Stack size for gear (1 to 99) |
-| `allow_matching_enchanted_stacking` | `false` | Also stack gear with exactly matching enchantments (never after an anvil) |
+| `allow_matching_enchanted_stacking` | `true` | Also stack gear with exactly matching enchantments (never after an anvil) |
 | `enable_empty_shulker_stacking` | `true` | Let empty shulker boxes stack |
 | `empty_shulker_max_stack` | `64` | Stack size for empty shulker boxes |
 | `enable_enchanted_book_stacking` | `true` | Let identical enchanted books stack |

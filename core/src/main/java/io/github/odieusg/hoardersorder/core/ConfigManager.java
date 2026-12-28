@@ -289,7 +289,7 @@ public final class ConfigManager {
         addBoolean(settings, "enable_pristine_gear_stacking", true,
                 "Let undamaged, unnamed, unenchanted gear (tools, weapons, armor, elytra, shields) stack.");
         addInteger(settings, "pristine_gear_max_stack", 16, 1, 99, "Stack size for pristine gear (1 to 99).");
-        addBoolean(settings, "allow_matching_enchanted_stacking", false,
+        addBoolean(settings, "allow_matching_enchanted_stacking", true,
                 "Also stack gear whose enchantments match exactly (still undamaged, unnamed, never in an anvil).");
         addBoolean(settings, "enable_empty_shulker_stacking", true,
                 "Let empty, unnamed shulker boxes of the same colour stack.");

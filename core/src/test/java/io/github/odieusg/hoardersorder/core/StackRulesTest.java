@@ -66,7 +66,7 @@ class StackRulesTest {
     @Test
     void renamingOrRepairCostOrTrimBlocksGear() {
         for (String key : new String[]{"minecraft:custom_name", "minecraft:repair_cost", "minecraft:trim",
-                "minecraft:dyed_color", "minecraft:custom_data", "minecraft:enchantments"}) {
+                "minecraft:dyed_color", "minecraft:custom_data"}) {
             assertFalse(StackRules.isPristine(elytra(1, 1, key), settings), key);
         }
     }
@@ -178,16 +178,31 @@ class StackRulesTest {
     }
 
     @Test
-    void matchingEnchantmentsStackOnlyWhenAllowedAndNeverAfterAnAnvil() throws Exception {
+    void matchingEnchantmentsStackByDefaultButNeverAfterAnAnvil() throws Exception {
         ItemFacts enchanted = elytra(1, 1, StackRules.ENCHANTMENTS);
+        assertEquals(MAKE_STACKABLE, StackRules.decide(enchanted, SlotKind.STORAGE, settings).kind());
+        config.set("stacking.allow_matching_enchanted_stacking", "false");
         assertEquals(NONE, StackRules.decide(enchanted, SlotKind.STORAGE, settings).kind());
         config.set("stacking.allow_matching_enchanted_stacking", "true");
-        assertEquals(MAKE_STACKABLE, StackRules.decide(enchanted, SlotKind.STORAGE, settings).kind());
         assertFalse(StackRules.isPristine(elytra(1, 1, StackRules.ENCHANTMENTS, StackRules.REPAIR_COST), settings));
         Action anvilled = StackRules.decide(stackableElytra(4, StackRules.ENCHANTMENTS, StackRules.REPAIR_COST),
                 SlotKind.STORAGE, settings);
         assertEquals(MAKE_NORMAL, anvilled.kind());
         assertFalse(anvilled.extrasKeep().contains(StackRules.ENCHANTMENTS));
+    }
+
+    @Test
+    void anEnchantedStackSplitsOneForUseAndTheRestKeepTheirEnchantments() {
+        Action use = StackRules.decide(stackableElytra(3, StackRules.ENCHANTMENTS), SlotKind.IN_USE, settings);
+        assertEquals(MAKE_NORMAL, use.kind());
+        assertEquals(1, use.keep());
+        assertEquals(2, use.extras());
+        assertEquals(Action.ExtrasForm.SAME, use.extrasForm());
+        assertFalse(StackRules.isPristine(elytra(1, 1, StackRules.ENCHANTMENTS, "minecraft:damage"), settings));
+        Action renamed = StackRules.decide(stackableElytra(4, StackRules.ENCHANTMENTS, "minecraft:custom_name"),
+                SlotKind.STORAGE, settings);
+        assertEquals(MAKE_NORMAL, renamed.kind());
+        assertTrue(renamed.extrasKeep().contains(StackRules.ENCHANTMENTS));
     }
 
     @Test
@@ -249,7 +264,8 @@ class StackRulesTest {
     }
 
     @Test
-    void enchantedGearStillStaysSingleByDefault() {
+    void enchantedGearStaysSingleWhenMatchingEnchantedStackingIsOff() throws Exception {
+        config.set("stacking.allow_matching_enchanted_stacking", "false");
         assertFalse(StackRules.isPristine(elytra(1, 1, StackRules.ENCHANTMENTS), settings));
     }
 

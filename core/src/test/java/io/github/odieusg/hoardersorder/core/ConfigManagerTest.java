@@ -26,7 +26,7 @@ class ConfigManagerTest {
         assertTrue(contents.startsWith("[stacking]\n"));
         assertTrue(contents.contains("\nenable_pristine_gear_stacking = true\n"));
         assertTrue(contents.contains("\npristine_gear_max_stack = 16\n"));
-        assertTrue(contents.contains("\nallow_matching_enchanted_stacking = false\n"));
+        assertTrue(contents.contains("\nallow_matching_enchanted_stacking = true\n"));
         assertTrue(contents.contains("\nenable_empty_shulker_stacking = true\n"));
         assertTrue(contents.contains("\nempty_shulker_max_stack = 64\n"));
         assertTrue(contents.contains("\nenable_enchanted_book_stacking = true\n"));
