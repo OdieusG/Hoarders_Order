@@ -1,0 +1,13 @@
+name: ${plugin_name}
+version: ${mod_version}
+main: io.github.odieusg.hoardersorder.paper.PaperEntrypoint
+api-version: '1.21'
+commands:
+  ${mod_id}:
+    description: Manage ${mod_name} configuration.
+    usage: /${mod_id} <set|reload|check>
+    permission: ${mod_id}.admin
+    permission-message: You do not have permission to use this command.
+permissions:
+  ${mod_id}.admin:
+    default: op
